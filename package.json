@@ -11,8 +11,8 @@
     "test": "node --test",
     "test:demo": "node --test demo-server.integration.mjs",
     "desktop": "electron .",
-    "dist:win": "node scripts/make-desktop-icon.mjs && electron-builder --win nsis",
-    "dist:mac": "node scripts/make-desktop-icon.mjs && electron-builder --mac dmg --arm64"
+    "dist:win": "node scripts/make-desktop-icon.mjs && electron-builder --win nsis --publish never",
+    "dist:mac": "node scripts/make-desktop-icon.mjs && electron-builder --mac dmg --arm64 --publish never"
   },
   "engines": {
     "node": ">=24"
