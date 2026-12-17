@@ -1,0 +1,36 @@
+SITE CONTEXT STUDIO 0.1.38 — DOWNLOAD AND INSTALL
+=================================================
+
+Official download page:
+https://github.com/2201011010021-kanik/site-context-studio/releases/tag/v0.1.38
+
+Choose the installer for your computer:
+
+WINDOWS 10/11 (64-bit)
+1. Download Site-Context-Studio-Setup-0.1.38.exe.
+2. Open the installer and choose an installation folder.
+3. The installer is currently unsigned. Windows SmartScreen may show a warning.
+   Install only if you trust this repository and the file matches SHA256SUMS.txt.
+
+MAC (APPLE SILICON)
+1. Download Site-Context-Studio-Mac-0.1.38-arm64.dmg.
+2. Open the disk image and drag Site Context Studio to Applications.
+3. This beta is not Apple notarized. macOS may say it cannot verify the app.
+   If you trust this repository, use Finder's Open action and the macOS
+   Privacy & Security controls. If macOS calls the app damaged, stop and
+   report the issue; do not disable system security.
+
+The Download-Package.zip contains both installers, this guide and SHA256SUMS.txt.
+Use only the installer for your operating system. The ZIP is not an iPhone app.
+
+AFTER INSTALLING
+- Open Site Context Studio and draw a boundary on the map.
+- Capture needs an internet connection to reach Overture, map tiles and search.
+- Export your site package before closing the app. Study work is session-only.
+- Pro and Studio pricing are previews; paid access is not available.
+
+To verify a download, compare its SHA-256 value to SHA256SUMS.txt from the same
+release. On Windows, run Get-FileHash in PowerShell. On Mac, run shasum -a 256.
+
+The iPhone build is a separately paired development app and cannot be installed
+from this public desktop package.

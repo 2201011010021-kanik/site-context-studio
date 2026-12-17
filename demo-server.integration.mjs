@@ -79,6 +79,40 @@ test('the shared demo password, visitor ownership, and proxy-aware auth limit pr
   }
 });
 
+test('a paired iPhone receives a scoped session without exposing the demo password',async()=>{
+  const dir=await mkdtemp(path.join(os.tmpdir(),'kaniks-iphone-demo-'));
+  const port=await freePort(),token='iphone-test-'+('x'.repeat(48));
+  const tokenFile=path.join(dir,'iphone-token.txt');
+  await writeFile(tokenFile,token,{mode:0o600});
+  const child=spawn(process.execPath,['server.mjs'],{cwd:import.meta.dirname,env:{...process.env,
+    PORT:String(port),HOST:'127.0.0.1',ACCOUNTS_DB:path.join(dir,'accounts.sqlite'),
+    DEMO_PASSWORD:'demo-secret',IPHONE_DEVICE_TOKEN_FILE:tokenFile,SECURE_COOKIES:'1'},stdio:['ignore','pipe','pipe']});
+  const base=`http://127.0.0.1:${port}`;
+  try{
+    let ready=false;
+    for(let attempt=0;attempt<40;attempt++){
+      if(child.exitCode!==null)throw new Error('Paired demo server exited before it was ready.');
+      try{ready=(await fetch(`${base}/api/health`)).ok;if(ready)break;}catch{}
+      await new Promise(resolve=>setTimeout(resolve,100));
+    }
+    assert.ok(ready);
+    assert.equal((await fetch(base)).status,401);
+    assert.equal((await fetch(`${base}/api/mobile/session`,{method:'POST'})).status,401);
+    assert.equal((await fetch(`${base}/api/mobile/session`,{method:'POST',headers:{Authorization:'Bearer wrong-token-'+('y'.repeat(48))}})).status,401);
+    const paired=await fetch(`${base}/api/mobile/session`,{method:'POST',headers:{Authorization:`Bearer ${token}`}});
+    assert.equal(paired.status,200);
+    assert.match(paired.headers.get('set-cookie'),/^ks_mobile=.*HttpOnly.*Secure/);
+    const cookie=paired.headers.get('set-cookie').split(';')[0];
+    assert.equal((await fetch(base,{headers:{Cookie:cookie}})).status,200);
+    assert.equal((await fetch(`${base}/api/config`,{headers:{Cookie:cookie}})).status,200);
+    assert.equal((await fetch(`${base}/api/plan`,{method:'POST',headers:{Cookie:cookie,Origin:'https://elsewhere.example'}})).status,403);
+  }finally{
+    child.kill('SIGTERM');
+    await new Promise(resolve=>child.once('exit',resolve));
+    await rm(dir,{recursive:true,force:true});
+  }
+});
+
 test('the free hosted demo disables temporary accounts and limits capture area',async()=>{
   const dir=await mkdtemp(path.join(os.tmpdir(),'kaniks-free-demo-'));
   const port=await freePort();

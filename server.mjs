@@ -21,7 +21,9 @@ const ephemeralDemo=process.env.DEMO_EPHEMERAL==='1';
 const captureFeatureLimit=150000;
 const demoAreaLimitKm2=5;
 const demoPassword=process.env.DEMO_PASSWORD_FILE?(await readFile(process.env.DEMO_PASSWORD_FILE,'utf8')).trim():process.env.DEMO_PASSWORD;
+const iphoneDeviceToken=process.env.IPHONE_DEVICE_TOKEN_FILE?(await readFile(process.env.IPHONE_DEVICE_TOKEN_FILE,'utf8')).trim():null;
 if(process.env.DEMO_PASSWORD_FILE&&!demoPassword)throw new Error('The demo password file is empty.');
+if(process.env.IPHONE_DEVICE_TOKEN_FILE&&!/^[A-Za-z0-9_-]{40,}$/.test(iphoneDeviceToken||''))throw new Error('The iPhone device token is missing or invalid.');
 if(process.env.REQUIRE_DEMO_PASSWORD==='1'&&!demoPassword)throw new Error('Set DEMO_PASSWORD before opening the hosted demo.');
 const jobs=new Map();
 const captureStore=createMemoryCaptureStore();
@@ -31,6 +33,7 @@ const placeSearch=createPlaceSearch();
 const accountStore=createAccountStore(process.env.ACCOUNTS_DB||path.join(path.dirname(fileURLToPath(import.meta.url)),'.local','accounts.sqlite'));
 const authAttempts=new Map();
 const demoAttempts=new Map();
+const mobileSessions=new Map();
 const captureAttempts=new Map();
 const searchAttempts=new Map();
 const exportAttempts=new Map();
@@ -76,6 +79,17 @@ function checkDemoArea(aoi){
   if((east-west)*aoi.scaleX>5000||(north-south)*aoi.scaleY>5000)throw Object.assign(new Error('Keep each side of the boundary within 5 km for this demo.'),{status:422});
 }
 function demoAuthorized(req){if(!demoPassword)return true;const encoded=req.headers.authorization?.match(/^Basic ([A-Za-z0-9+/=]+)$/)?.[1];if(!encoded)return false;const decoded=Buffer.from(encoded,'base64').toString('utf8'),colon=decoded.indexOf(':');if(colon<0)return false;const actual=createHash('sha256').update(decoded.slice(colon+1)).digest();const expected=createHash('sha256').update(demoPassword).digest();return timingSafeEqual(actual,expected);}
+function mobileCookieToken(req){return req.headers.cookie?.split(';').map(value=>value.trim()).find(value=>value.startsWith('ks_mobile='))?.slice(10)||null;}
+function mobileAuthorized(req){const token=mobileCookieToken(req),expires=token&&mobileSessions.get(token);if(!expires)return false;if(expires<Date.now()){mobileSessions.delete(token);return false;}return true;}
+function validIphoneToken(req){
+  if(!iphoneDeviceToken)return false;
+  const supplied=req.headers.authorization?.match(/^Bearer ([A-Za-z0-9_-]{40,})$/)?.[1];
+  if(!supplied)return false;
+  const actual=createHash('sha256').update(supplied).digest();
+  const expected=createHash('sha256').update(iphoneDeviceToken).digest();
+  return timingSafeEqual(actual,expected);
+}
+function mobileCookie(req,token){return `ks_mobile=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=604800${req.socket.encrypted||process.env.SECURE_COOKIES==='1'?'; Secure':''}`;}
 async function body(req){let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>50000)throw new Error('Request is too large.');}try{return JSON.parse(raw);}catch{throw new Error('Invalid JSON.');}}
 export const fetchOSM=(bounds,signal)=>dataClient.request(bounds,signal);
 async function runJob(job){
@@ -151,7 +165,7 @@ export function pack(job,settings){
   const heights=layers.buildings.reduce((a,f)=>(a[f.properties.height_method]=(a[f.properties.height_method]||0)+1,a),{});
   const local=job.cacheStatus==='offline',mixed=Boolean(job.sources?.buildings?.includes('Open Buildings-style'));
   const overture=Boolean(job.release);
-  const manifest={tool:'Site Context Studio',version:'0.1.36',created_at:new Date().toISOString(),capture:{id:job.id||null,created_at:job.createdAt||null,completed_layers:job.completedLayers||selected,release_pinned:job.release||null},aoi:job.polygon,area_km2:job.aoi.areaKm2,source:{name:overture?'Overture Maps Foundation':mixed?'User-supplied local GIS files':'OpenStreetMap',url:overture?'https://docs.overturemaps.org/attribution/':'https://www.openstreetmap.org/copyright',license:local?'Original source license not verified from supplied files; verify before redistribution':'ODbL 1.0',layers:job.sources||null,release:job.release||null,open_buildings_reference:mixed?'https://sites.research.google/gr/open-buildings/':null,retrieved_at:job.retrievedAt,query_tiles:job.total||1,providers:job.providers?[...job.providers]:[],cache_status:job.cacheStatus||'live',maximum_cache_age_seconds:job.cacheAgeSeconds||0,extract_file_modified_at:job.extractFileModifiedAt||null,data_as_of:local?'unknown':job.retrievedAt},terrain:job.terrain?.status==='complete'?job.terrain.metadata:null,layers:Object.fromEntries(selected.map(k=>[k,included[k].length])),height_methods:heights,scenario:settings.scenario,coordinate_system:{geojson:'EPSG:4326',dxf_dae:'local planar metres, equirectangular approximation',origin_lon_lat:job.aoi.origin},limitations:['Building footprints crossing the boundary are retained in full, not clipped to the polygon.','Mapped data may omit buildings, roads, water, and height attributes.','Floor heights assume 3.2 metres per floor; scenario heights are invented for conceptual massing.','The local source files may be older than their file modification dates.','Terrain is a mixed-source bare-earth DEM, not a site survey. Output pixel size does not imply source accuracy.','The DAE terrain mesh uses the resampled preview grid; the separate GeoTIFF retains the downloaded grid.','The DAE extrudes simple footprint rings and does not model roof shapes, courtyards, bridges, or road surfaces.','This model is not a survey or regulatory analysis.']};
+  const manifest={tool:'Site Context Studio',version:'0.1.38',created_at:new Date().toISOString(),capture:{id:job.id||null,created_at:job.createdAt||null,completed_layers:job.completedLayers||selected,release_pinned:job.release||null},aoi:job.polygon,area_km2:job.aoi.areaKm2,source:{name:overture?'Overture Maps Foundation':mixed?'User-supplied local GIS files':'OpenStreetMap',url:overture?'https://docs.overturemaps.org/attribution/':'https://www.openstreetmap.org/copyright',license:local?'Original source license not verified from supplied files; verify before redistribution':'ODbL 1.0',layers:job.sources||null,release:job.release||null,open_buildings_reference:mixed?'https://sites.research.google/gr/open-buildings/':null,retrieved_at:job.retrievedAt,query_tiles:job.total||1,providers:job.providers?[...job.providers]:[],cache_status:job.cacheStatus||'live',maximum_cache_age_seconds:job.cacheAgeSeconds||0,extract_file_modified_at:job.extractFileModifiedAt||null,data_as_of:local?'unknown':job.retrievedAt},terrain:job.terrain?.status==='complete'?job.terrain.metadata:null,layers:Object.fromEntries(selected.map(k=>[k,included[k].length])),height_methods:heights,scenario:settings.scenario,coordinate_system:{geojson:'EPSG:4326',dxf_dae:'local planar metres, equirectangular approximation',origin_lon_lat:job.aoi.origin},limitations:['Building footprints crossing the boundary are retained in full, not clipped to the polygon.','Mapped data may omit buildings, roads, water, and height attributes.','Floor heights assume 3.2 metres per floor; scenario heights are invented for conceptual massing.','The local source files may be older than their file modification dates.','Terrain is a mixed-source bare-earth DEM, not a site survey. Output pixel size does not imply source accuracy.','The DAE terrain mesh uses the resampled preview grid; the separate GeoTIFF retains the downloaded grid.','The DAE extrudes simple footprint rings and does not model roof shapes, courtyards, bridges, or road surfaces.','This model is not a survey or regulatory analysis.']};
   const readme=`SITE CONTEXT STUDIO — EARLY DESIGN PACKAGE\n\nArea: ${job.aoi.areaKm2} km². ${overture?`Source: Overture Maps Foundation release ${job.release}, ODbL 1.0; includes OpenStreetMap and other contributors.`:mixed?'Buildings: local BUILDINGS.geojson (Open Buildings-style); roads: local ROAD_NETWORK.geojson; water: local WATER_BODIES.geojson. Original source and license of supplied files need verification before redistribution.':'Source: OpenStreetMap contributors (ODbL 1.0).'} Retrieved ${job.retrievedAt}; source release and retrieval time are recorded in provenance.json.\n\nsite_layers.geojson: WGS84 data for QGIS. site_layers.dxf: local metres relative to ${job.aoi.origin.join(', ')}. site_massing.dae: building extrusions and, if terrain was fetched, a terrain mesh in local metres; import into a 3D modeller and verify scale. The mesh is resampled from the DEM preview, while site_terrain.tif retains the downloaded grid. The DAE is not a native .skp file and does not model roof shapes, bridges or road surfaces. site_analysis.json: mapped feature counts, building height evidence excluding scenario heights, and road centreline length clipped to the site polygon. The road readout is not a walkability or traffic model. provenance.json: source and assumptions.\n\nHeight methods: recorded = source height; floor_estimate = source floors × 3.2m; scenario = user range and deterministic seed; unknown = no height. Scenario geometry is not a measured site condition.\n\nLimitations: building polygons intersecting the AOI retain their full footprint; missing data is not filled with fabricated footprints. Verify scale, sources, geometry and heights against field or authoritative records before presentation.\n\n© OpenStreetMap contributors, Overture Maps Foundation: https://docs.overturemaps.org/attribution/\n`;
   const terrainNote=job.terrain?.status==='complete'?`\nTerrain: site_terrain.tif is a float32 GeoTIFF in EPSG:3857 with -9999 outside the boundary. ${job.terrain.metadata.attribution} Source tiles: ${job.terrain.metadata.sourceTiles.join(', ')||'not reported'}. Data accessed ${job.terrain.metadata.retrievedAt}. Source pixel spacing is not ground accuracy; verify the source-specific rights before commercial redistribution.\n`:'';
   const files={'site_layers.geojson':JSON.stringify(featureCollection(included,selected)),
@@ -170,8 +184,16 @@ export const server=http.createServer(async(req,res)=>{
     res.setHeader('Permissions-Policy','camera=(), microphone=(), geolocation=(), payment=()');
     if(process.env.DESKTOP_LOCAL==='1'&&!desktopRequestAllowed(req,server.address()?.port))return json(res,403,{error:'Local access only.'});
     if(process.env.SECURE_COOKIES==='1')res.setHeader('Strict-Transport-Security','max-age=31536000');
-    if(url.pathname==='/api/health'&&['GET','HEAD'].includes(req.method))return json(res,200,{ok:true,version:'0.1.36'},{'Cache-Control':'no-store'});
-    if(!demoAuthorized(req)){
+    if(url.pathname==='/api/health'&&['GET','HEAD'].includes(req.method))return json(res,200,{ok:true,version:'0.1.38'},{'Cache-Control':'no-store'});
+    if(url.pathname==='/api/mobile/session'&&req.method==='POST'){
+      checkRate(req,demoAttempts,20,15*60*1000);
+      if(!validIphoneToken(req))return json(res,401,{error:'This phone is not paired.'});
+      const token=randomBytes(32).toString('base64url');
+      mobileSessions.set(token,Date.now()+7*24*60*60*1000);
+      if(mobileSessions.size>1000)for(const [key,expires] of mobileSessions)if(expires<Date.now())mobileSessions.delete(key);
+      return json(res,200,{ok:true},{'Set-Cookie':mobileCookie(req,token)});
+    }
+    if(!demoAuthorized(req)&&!mobileAuthorized(req)){
       checkRate(req,demoAttempts,20,15*60*1000);
       return json(res,401,{error:'Enter the demo access password.'},{'WWW-Authenticate':'Basic realm="Kaniks Studio demo"'});
     }

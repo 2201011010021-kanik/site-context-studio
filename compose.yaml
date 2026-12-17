@@ -7,6 +7,7 @@ services:
       PORT: "10000"
       ACCOUNTS_DB: /var/data/accounts.sqlite
       DEMO_PASSWORD: ${DEMO_PASSWORD:?Set DEMO_PASSWORD in .env}
+      IPHONE_DEVICE_TOKEN_FILE: ${IPHONE_DEVICE_TOKEN_FILE:-}
       REQUIRE_DEMO_PASSWORD: "1"
       SECURE_COOKIES: "1"
       TRUST_CADDY_PROXY: "1"

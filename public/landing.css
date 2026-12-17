@@ -1,0 +1,51 @@
+/* One editorial page for the studio; the map workspace remains a separate view. */
+.studio-page{position:absolute;inset:0;z-index:1000;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scroll-behavior:smooth;background:var(--paper);scrollbar-color:#b9c7de transparent}
+.studio-page .hero-mast{position:sticky;top:0;z-index:8;min-height:72px;padding:12px clamp(20px,4vw,64px);background:var(--paper);border-bottom:1px solid var(--rule)}
+.studio-page .hero-screen,.studio-page .content-screen{position:relative;inset:auto;z-index:auto;overflow:visible;scroll-margin-top:72px}
+.studio-page .hero-screen{min-height:calc(100dvh - 72px);padding:24px clamp(20px,4vw,64px) 48px}
+.studio-page .content-screen{min-height:0;padding:clamp(74px,9vh,118px) clamp(20px,6vw,92px) clamp(90px,11vh,140px);border:0;background:var(--paper)}
+.studio-page .content-mast,.studio-page .pricing-mast{display:none}
+.studio-page .content-layout{flex:none;width:100%;margin:0 auto;max-width:1350px;min-height:0}
+.studio-page .content-main{padding:0}
+.studio-page .content-main h1{font-size:clamp(48px,5.2vw,74px);font-weight:700;letter-spacing:-.065em;line-height:1.04}
+.studio-page .content-index{color:var(--blue);font-size:clamp(62px,8vw,112px);font-weight:600;letter-spacing:-.085em;line-height:1}
+.studio-page .content-index span{color:var(--muted);letter-spacing:.13em}
+.studio-page .content-footer{display:none}
+.studio-page .content-screen:not(.hidden){animation:none}
+.studio-page .pricing-screen{padding:clamp(74px,9vh,118px) clamp(20px,5vw,76px) 90px;background:var(--paper)}
+.studio-page .pricing-heading{padding:0 0 25px}
+.studio-page .pricing-heading h1{font-size:clamp(68px,10vw,150px);margin:16px 0 0}
+.studio-page .pricing-grid{margin-top:0}
+.studio-page .pricing-note{margin-top:90px}
+.hero-scroll-cue{align-self:flex-start;display:flex;align-items:center;gap:14px;margin-top:auto;color:var(--muted);font:700 10px/1 var(--ui-font);letter-spacing:.14em;text-transform:uppercase}
+.hero-scroll-cue span{color:var(--blue);font-size:18px;animation:scroll-cue-bob 1.5s ease-in-out infinite}
+@keyframes scroll-cue-bob{50%{transform:translateY(5px)}}
+.studio-page .content-screen.is-visible .content-main,.studio-page .pricing-screen.is-visible .pricing-content{animation:studio-section-arrive .75s cubic-bezier(.22,1,.36,1) both}
+@keyframes studio-section-arrive{from{opacity:.55;transform:translateY(22px)}to{opacity:1;transform:translateY(0)}}
+.brand-opening{display:none}
+.intro-eligible .brand-opening{display:grid;position:fixed;inset:0;z-index:2000;place-items:center;pointer-events:none;background:var(--paper);animation:brand-curtain 1.85s cubic-bezier(.75,0,.2,1) both}
+.brand-opening-lockup{display:flex;align-items:center;gap:18px;color:var(--blue);font:800 clamp(19px,3vw,31px)/1 var(--ui-font);letter-spacing:-.045em;animation:brand-lockup 1.55s cubic-bezier(.2,.8,.2,1) both}
+.brand-opening-lockup svg{width:clamp(74px,10vw,116px);height:auto;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linejoin:round;stroke-dasharray:105;animation:brand-draw .75s .08s ease-out both}
+.brand-opening-lockup small{display:block;margin-top:9px;font-size:clamp(9px,1vw,12px);letter-spacing:.22em;font-weight:700;color:var(--muted)}
+@keyframes brand-draw{from{stroke-dashoffset:105}to{stroke-dashoffset:0}}
+@keyframes brand-lockup{0%,12%{opacity:0;transform:scale(.82)}36%,70%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.14)}}
+@keyframes brand-curtain{0%,70%{opacity:1;visibility:visible}100%{opacity:0;visibility:hidden}}
+.intro-eligible .hero-intro-index,.intro-eligible .hero-line:first-child,.intro-eligible .hero-line-last,.intro-eligible .hero-intro>p,.intro-eligible .hero-intro>.primary,.intro-eligible #heroCity[data-ready]{animation-delay:1.35s}
+@media(max-width:700px){
+  .studio-page .hero-mast{min-height:94px;padding:10px 15px;gap:8px}
+  .studio-page .hero-mast nav{gap:10px;overflow-x:auto}
+  .studio-page .hero-mast nav button{font-size:10px;white-space:nowrap}
+  .studio-page .hero-brand{font-size:11px;white-space:nowrap}
+  .studio-page .hero-brand small{display:none}
+  .studio-page .hero-screen{min-height:calc(100dvh - 94px);padding:18px 16px 30px;scroll-margin-top:94px}
+  .studio-page .content-screen{min-height:0;padding:65px 18px 72px;scroll-margin-top:94px}
+  .studio-page .content-layout{display:block}
+  .studio-page .content-index{margin:0 0 30px}
+  .studio-page .content-main h1{font-size:clamp(42px,11vw,60px)}
+  .studio-page .content-columns{grid-template-columns:1fr;gap:0}
+  .studio-page .pricing-screen{padding:75px 16px 65px}
+  .studio-page .pricing-heading h1{font-size:clamp(70px,18vw,108px)}
+  .studio-page .pricing-note{margin-top:65px}
+  .hero-scroll-cue{margin-top:15px}
+}
+@media(prefers-reduced-motion:reduce){.studio-page{scroll-behavior:auto}.intro-eligible .brand-opening{display:none}.hero-scroll-cue span,.studio-page .content-screen.is-visible .content-main,.studio-page .pricing-screen.is-visible .pricing-content{animation:none}}

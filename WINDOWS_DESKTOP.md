@@ -4,7 +4,7 @@ The Windows app runs the existing web interface and Node server on `127.0.0.1` w
 
 ## Build an installer
 
-The `.github/workflows/windows-desktop.yml` workflow runs on a Windows runner. From a GitHub repository containing this code and its lockfile, select **Actions → Windows desktop installer → Run workflow**. Download the installer from the completed run's `site-context-studio-windows-installer` artifact. The artifact expires after 30 days. GitHub Actions artifacts generally require repository access, so distribute the verified installer through a private release or file host when a direct friend-accessible link is needed.
+Download the public beta from [GitHub Releases](https://github.com/2201011010021-kanik/site-context-studio/releases/tag/v0.1.38). The release includes a Windows installer, an Apple silicon Mac disk image, and a ZIP with both installers, checksums, and [install instructions](DOWNLOAD_AND_INSTALL.txt). The `.github/workflows/windows-desktop.yml` workflow builds both desktop installers and publishes the beta release after both builds pass.
 
 To build on a Windows PC with Node 24 and Python 3.12:
 

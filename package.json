@@ -1,6 +1,6 @@
 {
   "name": "site-context-studio",
-  "version": "0.1.37",
+  "version": "0.1.38",
   "description": "A desktop and web studio for mapped site studies",
   "author": "Kaniks Studio",
   "private": true,
@@ -14,7 +14,9 @@
     "dist:win": "node scripts/make-desktop-icon.mjs && electron-builder --win nsis",
     "dist:mac": "node scripts/make-desktop-icon.mjs && electron-builder --mac dmg --arm64"
   },
-  "engines": { "node": ">=24" },
+  "engines": {
+    "node": ">=24"
+  },
   "devDependencies": {
     "electron": "45.3.2",
     "electron-builder": "26.18.0"
@@ -23,7 +25,9 @@
     "appId": "studio.kaniks.sitecontext",
     "productName": "Site Context Studio",
     "asar": true,
-    "directories": { "output": "release" },
+    "directories": {
+      "output": "release"
+    },
     "files": [
       "desktop/**/*",
       "public/**/*",
@@ -40,11 +44,21 @@
       "package.json"
     ],
     "extraResources": [
-      { "from": "dist/site-context-reader", "to": "site-context-reader" }
+      {
+        "from": "dist/site-context-reader",
+        "to": "site-context-reader"
+      }
     ],
-    "win": { "target": ["nsis"], "icon": "build/icon.ico" },
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "build/icon.ico"
+    },
     "mac": {
-      "target": ["dmg"],
+      "target": [
+        "dmg"
+      ],
       "icon": "build/icon.png",
       "identity": "-",
       "entitlements": "desktop/entitlements.mac.plist",
@@ -56,5 +70,8 @@
       "allowToChangeInstallationDirectory": true,
       "artifactName": "Site-Context-Studio-Setup-${version}.${ext}"
     }
+  },
+  "overrides": {
+    "tar": "8.0.2"
   }
 }

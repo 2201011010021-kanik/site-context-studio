@@ -1,6 +1,7 @@
 import {makeIllustration,illustrationPresets} from './illustration.js';
 import {urbanGeometry,localWalkReach,planSightlines,clippedArea,isMappedGreen,isMappedCycle,studyBoundary,pointInsidePolygon} from './urban-analysis.js';
 import {squareAt,resizeRectangle,rectangleDimensions} from './area-shapes.js';
+import {saveDownload} from './native-export.js';
 const $=id=>document.getElementById(id);
 const workspace=document.querySelector('.workspace');
 const state={stage:'area',studyLens:'form',captureStatus:'idle',points:[],draftPoints:[],drawMode:'polygon',boundaryMode:'polygon',editingExisting:false,editReturnStage:'data',rectangleHistory:[],polygon:null,aoiLayer:null,previewLayer:null,draftLayer:null,markers:[],data:null,partialStudy:null,currentJob:null,activeRequest:null,requestController:null,mapStyle:'graphite',analysisMode:'context',view:'map',sceneDispose:null,scenePose:null,sceneToken:0,insights:null,roadChoice:null,choicePromise:null,choiceToken:0,massing:false,tiles:null,massingLayer:null,providerKey:null,terrain:null,terrainPoll:false,accountsAvailable:true};
@@ -59,7 +60,8 @@ function navigateTo(route,heading,{history=true,focus=true}={}){
   document.title=`${{home:'Kaniks Studio / Site Context',about:'About / Kaniks Studio',study:'Current study / Kaniks Studio',pricing:'Pricing / Kaniks Studio',account:'Account / Kaniks Studio',workspace:'Site Context workspace / Kaniks Studio'}[route]}`;
   const inWorkspace=route==='workspace';
   for(const child of workspace.children){
-    if(['heroScreen','aboutScreen','projectsScreen','pricingScreen','accountScreen'].includes(child.id))child.inert=child.id!==({home:'heroScreen',about:'aboutScreen',study:'projectsScreen',pricing:'pricingScreen',account:'accountScreen'}[route]);
+    if(child.id==='studioPage')child.inert=inWorkspace||route==='account';
+    else if(child.id==='accountScreen')child.inert=route!=='account';
     else child.inert=!inWorkspace;
   }
   if(inWorkspace)document.querySelector('.control-panel').inert=workspace.classList.contains('panel-collapsed');
@@ -68,7 +70,7 @@ function navigateTo(route,heading,{history=true,focus=true}={}){
 function openWorkspace(stage=state.polygon?(state.data?'results':'data'):'area',openPanel=!state.polygon,options={}){
   $('treeReview').classList.add('hidden');
   document.querySelector('.app').classList.remove('screen-home');
-  $('heroScreen').classList.add('hidden');$('aboutScreen').classList.add('hidden');$('projectsScreen').classList.add('hidden');$('pricingScreen').classList.add('hidden');$('accountScreen').classList.add('hidden');
+  $('studioPage').classList.add('hidden');$('accountScreen').classList.add('hidden');
   if(state.stage!==stage)showStage(stage);
   collapseSitePanel(!openPanel);
   navigateTo('workspace','panelTitle',options);
@@ -78,10 +80,7 @@ function openContentPage(page,options={}){
   if(page==='account'&&!state.accountsAvailable)page='pricing';
   $('treeReview').classList.add('hidden');
   document.querySelector('.app').classList.add('screen-home');
-  $('heroScreen').classList.add('hidden');
-  $('aboutScreen').classList.toggle('hidden',page!=='about');
-  $('projectsScreen').classList.toggle('hidden',page!=='projects');
-  $('pricingScreen').classList.toggle('hidden',page!=='pricing');
+  $('studioPage').classList.toggle('hidden',page==='account');
   $('accountScreen').classList.toggle('hidden',page!=='account');
   if(page==='projects'){
     const area=state.polygon?`${areaFromPoints(state.points).toFixed(2)} km²`:'No boundary selected';
@@ -90,13 +89,14 @@ function openContentPage(page,options={}){
   const route={projects:'study',about:'about',pricing:'pricing',account:'account'}[page];
   navigateTo(route,{projects:'projectsTitle',about:'aboutTitle',pricing:'pricingTitle',account:'accountTitle'}[page],options);
   if(page==='account')void refreshAccount();
+  else requestAnimationFrame(()=>$({projects:'projectsScreen',about:'aboutScreen',pricing:'pricingScreen'}[page]).scrollIntoView({behavior:options.history===false?'auto':'smooth',block:'start'}));
 }
 function openHome(options={}){
   $('treeReview').classList.add('hidden');
   document.querySelector('.app').classList.add('screen-home');
-  $('aboutScreen').classList.add('hidden');$('projectsScreen').classList.add('hidden');$('pricingScreen').classList.add('hidden');$('accountScreen').classList.add('hidden');
-  $('heroScreen').classList.remove('hidden');collapseSitePanel(true);
+  $('accountScreen').classList.add('hidden');$('studioPage').classList.remove('hidden');collapseSitePanel(true);
   navigateTo('home','heroTitle',options);
+  $('studioPage').scrollTo({top:0,behavior:options.history===false?'auto':'smooth'});
 }
 function showAccount(user){
   $('accountSignedOut').classList.toggle('hidden',Boolean(user));
@@ -199,7 +199,7 @@ function setupSiteNavigation(){
   $('projectGraphics').onclick=()=>{if(state.data){openWorkspace('results');$('openIllustration').click();}else{openWorkspace(state.polygon?'data':'area',true);notice('Capture a site to make graphics from its layers.');}};
   $('projectAnalysis').onclick=()=>{if(state.data){openWorkspace('results');$('navUrban').click();}else{openWorkspace(state.polygon?'data':'area',true);notice('Capture a site to explore urban analysis.');}};
   $('panelClose').onclick=()=>collapseSitePanel(true);
-  $('openPanel').onclick=()=>{if(!$('heroScreen').classList.contains('hidden'))openWorkspace(state.stage,true);else collapseSitePanel(false);};
+  $('openPanel').onclick=()=>{if(!$('studioPage').classList.contains('hidden'))openWorkspace(state.stage,true);else collapseSitePanel(false);};
   for(const [id,mode] of [['quickPolygon','polygon'],['quickRectangle','rectangle']])$(id).onclick=()=>{
     if(state.stage!=='area')beginBoundaryEdit(true);
     if(state.activeRequest)return;
@@ -268,6 +268,13 @@ function setupSiteNavigation(){
     $('heroCity').parentElement.classList.toggle('no-webgl',!$('heroCity').gl);
   }));
   collapseSitePanel(true);
+  for(const id of ['aboutScreen','projectsScreen','pricingScreen'])$(id).classList.remove('hidden');
+  if('IntersectionObserver' in window){
+    const reveal=new IntersectionObserver(entries=>{
+      for(const entry of entries)if(entry.isIntersecting){entry.target.classList.add('is-visible');reveal.unobserve(entry.target);}
+    },{root:$('studioPage'),threshold:.12});
+    for(const id of ['aboutScreen','projectsScreen','pricingScreen'])reveal.observe($(id));
+  }
   const initial=location.hash.slice(2);
   if(initial==='workspace')openWorkspace(state.stage,true,{history:false,focus:false});
   else if(initial==='about')openContentPage('about',{history:false,focus:false});
@@ -845,7 +852,7 @@ async function download(){if(!state.data)return;const b=$('downloadPackage');b.d
     const response=await fetch('/api/export',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});if(!response.ok){const e=await response.json();throw new Error(e.error||'Export failed.');}
     let blob=await response.blob();const proposals=(state.data.layers.trees||[]).filter(f=>f.properties.source==='Imagery proposal');
     if(proposals.length&&payload.layers.trees){const [{addBrowserTrees},geometry]=await Promise.all([import('./tree-export.js'),import('/geometry.js')]);blob=await addBrowserTrees(blob,proposals,state.polygon,payload,state.terrain?.status==='complete'?state.terrain.preview:null,geometry);}
-    const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='site-context-package.zip';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);notice('Your site package downloaded. Check the README before using it.');
+    await saveDownload(blob,'site-context-package.zip');notice('Your site package is being saved. Check the README before using it.');
   }catch(err){notice(err.message);}finally{b.disabled=false;b.innerHTML='Download site package <span>↓</span>';}
 }
 const illustration={labels:[],colors:{},svg:'',url:null,renderTimer:null,zoom:1,graphicMode:'context',mode:'map',sceneDispose:null,scenePose:null,sceneToken:0,studyId:null,hiddenBuildings:new Set(),selectedBuilding:null,buildingPaths:[],maxHeight:0};
@@ -973,7 +980,7 @@ function applyGraphicPreset(mode){
   $('graphicDescription').textContent=config.description+(missing.length?` No captured ${missing.join(', ')} features for this area.`:'');
   syncIllustrationPalette();refreshIllustration();
 }
-function downloadIllustrationFile(blob,filename){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);}
+function downloadIllustrationFile(blob,filename){void saveDownload(blob,filename).catch(error=>notice(`Export failed: ${error.message}`));}
 function setupIllustration(){
   $('openIllustration').onclick=$('exportIllustration').onclick=openIllustration;
   $('sceneGraphics').onclick=()=>{openIllustration();setGraphicView('scheme');};
