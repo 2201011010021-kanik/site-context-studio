@@ -4,7 +4,7 @@ The Windows app runs the existing web interface and Node server on `127.0.0.1` w
 
 ## Build an installer
 
-The old public beta download is being removed. The current installers are available only through the [Studio account portal](https://site-context-account.kaniksstudio-5.workers.dev/) after purchase and account verification.
+The old public beta download has been removed. The current installers are available only through the [Studio account portal](https://site-context-account.kaniksstudio-5.workers.dev/) after purchase and account verification.
 
 To build on a Windows PC with Node 24 and Python 3.12:
 
