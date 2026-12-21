@@ -4,7 +4,7 @@ The Windows app runs the existing web interface and Node server on `127.0.0.1` w
 
 ## Build an installer
 
-Download the public beta from [GitHub Releases](https://github.com/2201011010021-kanik/site-context-studio/releases/tag/v0.1.38). The release includes a Windows installer, an Apple silicon Mac disk image, and a ZIP with both installers, checksums, and [install instructions](DOWNLOAD_AND_INSTALL.txt). The `.github/workflows/windows-desktop.yml` workflow builds both desktop installers and publishes the beta release after both builds pass.
+Public beta downloads have been retired. The current installers are available only through the [Studio account portal](https://site-context-account.kaniksstudio-5.workers.dev/) after purchase and account verification.
 
 To build on a Windows PC with Node 24 and Python 3.12:
 
